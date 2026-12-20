@@ -37,7 +37,7 @@ button,.fb{min-height:44px;border-radius:12px;border:1px solid var(--ln);backgro
 <main>
 <h1>名片夾</h1>
 <div class="st"><div class="box"><div class="num" id="nc">0</div><div class="mu">公司總數</div></div><div class="box"><div class="num" id="np">0</div><div class="mu">人員總數</div></div></div>
-<label>搜尋<input id="q" type="search" placeholder="姓名、公司、職稱、電話、Email、反面文字"></label>
+<label>搜尋<input id="q" type="search" placeholder="姓名、公司、職稱、電話、地址、Email、反面文字"></label>
 <div class="row"><button class="p" id="add">新增名片</button><button id="csv">下載 CSV</button></div>
 <section class="box f" id="form" hidden aria-label="新增名片">
 <h2>新增名片</h2>
@@ -46,7 +46,7 @@ button,.fb{min-height:44px;border-radius:12px;border:1px solid var(--ln);backgro
 <input id="p1" type="file" accept="image/*" capture="environment" hidden><input id="p2" type="file" accept="image/*" capture="environment" hidden><input id="p3" type="file" accept="image/*" capture="environment" hidden>
 <div class="th" id="th"></div>
 <p class="mu" id="msg" role="status" style="margin:0">拍攝後會自動辨識並帶入欄位,請確認後儲存。</p>
-<label>姓名<input id="fn"></label><label>公司<input id="co"></label><label>職稱<input id="ti"></label><label>電話<input id="tl" type="tel"></label><label>Email<input id="em" type="email"></label>
+<label>姓名<input id="fn"></label><label>公司<input id="co"></label><label>職稱<input id="ti"></label><label>手機<input id="tl" type="tel"></label><label>公司電話<input id="ph" type="tel"></label><label>分機<input id="ext" inputmode="numeric"></label><label>地址<input id="ad"></label><label>Email<input id="em" type="email"></label>
 <div class="row"><button class="p" id="save">儲存</button><button id="cancel">取消</button></div>
 </section>
 <div class="mu" id="cnt"></div>
@@ -62,7 +62,7 @@ button,.fb{min-height:44px;border-radius:12px;border:1px solid var(--ln);backgro
 <script src="lib/tesseract.min.js"></script>
 <script src="lib/jsQR.js"></script>
 <script>
-var $=function(i){return document.getElementById(i)},cards=[],db,cur={f:'',b:'',bt:''},wk;
+var F=['fn','co','ti','tl','ph','ext','ad','em'],$=function(i){return document.getElementById(i)},cards=[],db,cur={f:'',b:'',bt:''},wk;
 function idb(){return new Promise(function(ok){try{var r=indexedDB.open('cards',1);r.onupgradeneeded=function(){r.result.createObjectStore('c',{keyPath:'id'})};r.onsuccess=function(){db=r.result;var g=db.transaction('c').objectStore('c').getAll();g.onsuccess=function(){cards=g.result.sort(function(a,b){return b.t-a.t});ok()};g.onerror=ok};r.onerror=ok}catch(e){ok()}})}
 function put(c){if(db)db.transaction('c','readwrite').objectStore('c').put(c)}
 function rm(id){if(db)db.transaction('c','readwrite').objectStore('c').delete(id)}
@@ -71,28 +71,32 @@ function norm(n){return n.toLowerCase().replace(/[\s()（）.,，]/g,'').replace
 function msg(t){$('msg').textContent=t}
 function render(){var q=$('q').value.trim().toLowerCase(),s={};cards.forEach(function(c){if(c.co)s[norm(c.co)]=1});
 $('nc').textContent=Object.keys(s).length;$('np').textContent=cards.length;
-var r=cards.filter(function(c){return !q||[c.fn,c.co,c.ti,c.tl,c.em,c.bt].join(' ').toLowerCase().indexOf(q)>-1});
+var r=cards.filter(function(c){return !q||[c.fn,c.co,c.ti,c.tl,c.ph,c.ext,c.ad,c.em,c.bt].join(' ').toLowerCase().indexOf(q)>-1});
 $('cnt').textContent=q?'找到 '+r.length+' 筆':'共 '+cards.length+' 筆';
-$('list').innerHTML=r.length?r.map(function(c){return '<article class="box c"><b>'+esc(c.fn)+'</b><span class="mu">'+esc(c.co)+(c.ti?'，'+esc(c.ti):'')+'</span><span>'+esc(c.tl)+' '+esc(c.em)+'</span>'+((c.f||c.b)?'<div class="th">'+(c.f?'<img alt="正面" src="'+c.f+'">':'')+(c.b?'<img alt="反面" src="'+c.b+'">':'')+'</div>':'')+'<div class="row"><button data-v="'+c.id+'">加入通訊錄</button><button class="d" data-id="'+c.id+'">刪除</button></div></article>'}).join(''):'<div class="box mu">'+(cards.length?'沒有符合的名片。':'還沒有名片。按「新增名片」開始。')+'</div>'}
+$('list').innerHTML=r.length?r.map(function(c){return '<article class="box c"><b>'+esc(c.fn)+'</b><span class="mu">'+esc(c.co)+(c.ti?'，'+esc(c.ti):'')+'</span>'+(c.tl?'<span>手機 '+esc(c.tl)+'</span>':'')+(c.ph?'<span>公司電話 '+esc(c.ph)+(c.ext?' 分機 '+esc(c.ext):'')+'</span>':'')+(c.ad?'<span>'+esc(c.ad)+'</span>':'')+(c.em?'<span>'+esc(c.em)+'</span>':'')+((c.f||c.b)?'<div class="th">'+(c.f?'<img alt="正面" src="'+c.f+'">':'')+(c.b?'<img alt="反面" src="'+c.b+'">':'')+'</div>':'')+'<div class="row"><button data-v="'+c.id+'">加入通訊錄</button><button class="d" data-id="'+c.id+'">刪除</button></div></article>'}).join(''):'<div class="box mu">'+(cards.length?'沒有符合的名片。':'還沒有名片。按「新增名片」開始。')+'</div>'}
 function load(file){return new Promise(function(ok){var im=new Image();im.onload=function(){ok(im)};im.src=URL.createObjectURL(file)})}
 function cv(im,max){var s=Math.min(1,max/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);c.getContext('2d').drawImage(im,0,0,c.width,c.height);return c}
 function worker(){if(!wk){var b=new URL('lib',location.href).href;wk=Tesseract.createWorker(['chi_tra','eng'],1,{workerPath:b+'/worker.min.js',corePath:b,langPath:b,gzip:false,logger:function(m){if(m.status==='recognizing text')msg('辨識中 '+Math.round(m.progress*100)+'%');else if(m.status)msg('準備辨識(第一次較久)…')}})}return wk}
-function ocr(c){return worker().then(function(w){return w.recognize(c)}).then(function(r){return r.data.text})}
-function parse(t){t=t.replace(/([\u4e00-\u9fff）)])[ \t]+(?=[\u4e00-\u9fff（(])/g,'$1');var L=t.split(/\n/).map(function(s){return s.trim()}).filter(Boolean),o={fn:'',co:'',ti:'',tl:'',em:''};
+function ocr(c){return worker().then(function(w){return w.setParameters({tessedit_pageseg_mode:'11'}).then(function(){return w.recognize(c)})}).then(function(r){return r.data.text})}
+function parse(t){t=t.replace(/([\u4e00-\u9fff）)])[ \t]+(?=[\u4e00-\u9fff（(])/g,'$1').replace(/([\w.+-]+)[ \t]*@[ \t]*([\w-]+(?:\.[\w-]+)+)/g,'$1@$2');
+var L=t.split(/\n/).map(function(s){return s.trim().replace(/^[^\w\u4e00-\u9fff(（+]+/,'')}).filter(Boolean),o={fn:'',co:'',ti:'',tl:'',ph:'',ext:'',ad:'',em:''},bad=/(公司|部|處|課|組|室|工程|師|經理|業務|地址|電話|傳真|統一|編號|股份|有限)/;
 var e=t.match(/[\w.+-]+@[\w-]+(\.[\w-]+)+/);if(e)o.em=e[0];
-var p=t.match(/(\+?886[-\s]?|0)9\d{2}[-\s]?\d{3}[-\s]?\d{3}/)||t.match(/\(?0\d{1,2}\)?[-\s]?\d{3,4}[-\s]?\d{4}/);if(p)o.tl=p[0];
-L.forEach(function(l){if(!o.co&&/(股份有限公司|有限公司|公司|企業|事業|Co\.|Ltd|Inc|Corp|Company)/i.test(l))o.co=l;else if(!o.ti&&l.length<30&&/(董事長|總經理|副總|協理|經理|總監|主任|專員|工程師|設計師|業務|執行長|顧問|Manager|Director|Engineer|CEO|CTO|President|Sales|Designer)/i.test(l))o.ti=l});
-L.forEach(function(l){if(!o.fn&&l!==o.co&&l!==o.ti&&/^[\u4e00-\u9fff]{2,4}$/.test(l))o.fn=l});
-if(!o.fn)L.forEach(function(l){if(!o.fn&&/^[A-Z][a-z]+( [A-Z][a-z]+){1,2}$/.test(l))o.fn=l});return o}
-function vc(t){var g=function(k){var m=t.match(new RegExp('^'+k+'[^:\\n]*:(.*)$','im'));return m?m[1].replace(/;+/g,' ').trim():''},m=function(k){var x=t.match(new RegExp(k+':([^;]*)'));return x?x[1].trim():''};
-if(/MECARD/i.test(t))return{fn:m('N').split(',').reverse().join(''),co:m('ORG'),ti:m('TITLE'),tl:m('TEL'),em:m('EMAIL')};return{fn:g('FN')||g('N'),co:g('ORG'),ti:g('TITLE'),tl:g('TEL'),em:g('EMAIL')}}
-function fill(o){['fn','co','ti','tl','em'].forEach(function(k){$(k).value=o[k]||''})}
-function reset(){['fn','co','ti','tl','em','p1','p2','p3'].forEach(function(i){$(i).value=''});cur={f:'',b:'',bt:''};thumbs();msg('拍攝後會自動辨識並帶入欄位,請確認後儲存。')}
+L.forEach(function(l){if(/傳真|fax|^F[:：]/i.test(l))return;var m=l.match(/(\+?886[-\s]?|0)9\d{2}[-\s]?\d{3}[-\s]?\d{3}/);if(m&&!o.tl){o.tl=m[0];l=l.replace(m[0],' ')}
+var p=l.match(/(?:\+?886[-\s]?)?\(?0\d{1,2}\)?[-\s]?\d{3,4}[-\s]?\d{3,4}/);if(p&&!o.ph&&!/統一/.test(l)){o.ph=p[0];var x=l.slice(l.indexOf(p[0])+p[0].length).match(/(?:#|分機|ext\.?)\s*(\d{1,6})/i);if(x)o.ext=x[1]}});
+L.forEach(function(l){if(!o.co&&/(股份有限公司|有限公司|公司|企業|事業|Co\.|Ltd|Inc|Corp|Company)/i.test(l)&&!/[縣市].*[路街段號]/.test(l))o.co=l;else if(!o.ti&&l.length<30&&/(董事長|總經理|副總|協理|經理|總監|主任|專員|工程師|設計師|業務|執行長|顧問|Manager|Director|Engineer|CEO|CTO|President|Sales|Designer)/i.test(l))o.ti=l;else if(!o.ad&&/[\u4e00-\u9fff]{1,4}[縣市].*[路街道段巷弄號]/.test(l))o.ad=l.replace(/(\d)[ \t]+(?=[\u4e00-\u9fff])/,'$1')});
+L.forEach(function(l){if(!o.fn&&l!==o.co&&l!==o.ti&&/^[\u4e00-\u9fff]{2,4}$/.test(l)&&!bad.test(l))o.fn=l});
+if(!o.fn)L.forEach(function(l){if(!o.fn&&/^[A-Z][a-z]+( [A-Z][a-z]+){1,2}$/.test(l)&&!/(Sales|Engineer|Manager|Director|Taiwan|County|Road|Street)/i.test(l))o.fn=l});return o}
+function vc(t){var g=function(k){var m=t.match(new RegExp('^'+k+'[^:\\n]*:(.*)$','im'));return m?m[1].replace(/;+/g,' ').trim():''},m=function(k){var x=t.match(new RegExp(k+':([^;]*)'));return x?x[1].trim():''},o={fn:'',co:'',ti:'',tl:'',ph:'',ext:'',ad:'',em:''},tels=[];
+if(/MECARD/i.test(t)){o.fn=m('N').split(',').reverse().join('');o.co=m('ORG');o.ti=m('TITLE');o.em=m('EMAIL');o.ad=m('ADR');tels=[m('TEL')]}
+else{o.fn=g('FN')||g('N');o.co=g('ORG');o.ti=g('TITLE');o.em=g('EMAIL');o.ad=g('ADR');(t.match(/^TEL[^:\n]*:.*$/gim)||[]).forEach(function(x){tels.push(x.replace(/^[^:]*:/,'').trim())})}
+tels.forEach(function(n){if(/^(\+?886[-\s]?|0)9/.test(n)){if(!o.tl)o.tl=n}else if(n&&!o.ph)o.ph=n});return o}
+function fill(o){F.forEach(function(k){$(k).value=o[k]||''})}
+function reset(){F.concat(['p1','p2','p3']).forEach(function(i){$(i).value=''});cur={f:'',b:'',bt:''};thumbs();msg('拍攝後會自動辨識並帶入欄位,請確認後儲存。')}
 function thumbs(){$('th').innerHTML=(cur.f?'<img alt="正面" src="'+cur.f+'">':'')+(cur.b?'<img alt="反面" src="'+cur.b+'">':'')}
 function gray(c){var x=c.getContext('2d'),d=x.getImageData(0,0,c.width,c.height),p=d.data;for(var i=0;i<p.length;i+=4){var g=.3*p[i]+.59*p[i+1]+.11*p[i+2];g=Math.max(0,Math.min(255,(g-128)*1.3+128));p[i]=p[i+1]=p[i+2]=g}x.putImageData(d,0,0);return c}
-function big(c){var s=Math.min(2,1600/c.width),o=document.createElement('canvas');o.width=Math.round(c.width*s);o.height=Math.round(c.height*s);o.getContext('2d').drawImage(c,0,0,o.width,o.height);return gray(o)}
-function doF(c){cur.f=cv(c,640).toDataURL('image/jpeg',.6);thumbs();msg('辨識中…');ocr(big(c)).then(function(t){fill(parse(t));msg('已帶入欄位,請確認後儲存。辨識結果不一定正確,請逐欄檢查。')}).catch(function(){msg('辨識失敗。請手動輸入,或在網路穩定時再試一次。')})}
-function doB(c){cur.b=cv(c,640).toDataURL('image/jpeg',.6);thumbs();msg('辨識反面文字…');ocr(big(c)).then(function(t){cur.bt=t.replace(/\s+/g,' ').trim();msg('反面已儲存為圖片與搜尋文字。')}).catch(function(){msg('反面已存圖片,但文字辨識失敗。')})}
+function big(c,W){var s=Math.min(2,(W||1100)/c.width),o=document.createElement('canvas');o.width=Math.round(c.width*s);o.height=Math.round(c.height*s);o.getContext('2d').drawImage(c,0,0,o.width,o.height);return gray(o)}
+function doF(c){cur.f=cv(c,640).toDataURL('image/jpeg',.6);thumbs();msg('辨識中…');var A;ocr(big(c,1100)).then(function(t){A=t;if(/(^|\n)\s*[\u4e00-\u9fff ]{2,5}\s*(\n|$)/.test(t.replace(/(公司|部|師|經理|業務|工程)/g,'#')))return '';return ocr(big(c,640))}).then(function(t2){fill(parse(A+'\n'+(t2||'')));msg('已帶入欄位,請確認後儲存。辨識結果不一定正確,請逐欄檢查。')}).catch(function(){msg('辨識失敗。請手動輸入,或在網路穩定時再試一次。')})}
+function doB(c){cur.b=cv(c,640).toDataURL('image/jpeg',.6);thumbs();msg('辨識反面文字…');ocr(big(c,1100)).then(function(t){cur.bt=t.replace(/\s+/g,' ').trim();msg('反面已儲存為圖片與搜尋文字。')}).catch(function(){msg('反面已存圖片,但文字辨識失敗。')})}
 function doQ(c){var r=jsQR(c.getContext('2d').getImageData(0,0,c.width,c.height).data,c.width,c.height);if(r&&r.data){fill(vc(r.data));msg('已從 QR Code 帶入欄位,請確認後儲存。');return true}return false}
 var mode,stream,qt;
 function crop(){var v=$('v'),vr=v.getBoundingClientRect(),r=$('fr').getBoundingClientRect(),s=Math.max(vr.width/v.videoWidth,vr.height/v.videoHeight),ox=(v.videoWidth*s-vr.width)/2,oy=(v.videoHeight*s-vr.height)/2,sx=(r.left-vr.left+ox)/s,sy=(r.top-vr.top+oy)/s,w=r.width/s,h=r.height/s,c=document.createElement('canvas');c.width=Math.round(w);c.height=Math.round(h);c.getContext('2d').drawImage(v,sx,sy,w,h,0,0,c.width,c.height);return c}
@@ -106,13 +110,13 @@ $('shot').onclick=function(){var c=crop();stop();(mode==='1'?doF:doB)(c)};
 ['1','2','3'].forEach(function(m){$('p'+m).onchange=function(e){var f=e.target.files[0];if(!f)return;load(f).then(function(im){var c=cv(im,1600);if(m==='1')doF(c);else if(m==='2')doB(c);else if(!doQ(c))msg('找不到 QR Code。請讓 QR 填滿畫面、光線充足再拍一次。')})}});
 $('add').onclick=function(){reset();$('form').hidden=false;$('fn').focus()};
 $('cancel').onclick=function(){reset();$('form').hidden=true};$('q').oninput=render;
-$('save').onclick=function(){var c={id:Date.now()+'-'+Math.random(),t:Date.now(),fn:$('fn').value.trim(),co:$('co').value.trim(),ti:$('ti').value.trim(),tl:$('tl').value.trim(),em:$('em').value.trim(),f:cur.f,b:cur.b,bt:cur.bt};
+$('save').onclick=function(){var c={id:Date.now()+'-'+Math.random(),t:Date.now(),fn:$('fn').value.trim(),co:$('co').value.trim(),ti:$('ti').value.trim(),tl:$('tl').value.trim(),ph:$('ph').value.trim(),ext:$('ext').value.trim(),ad:$('ad').value.trim(),em:$('em').value.trim(),f:cur.f,b:cur.b,bt:cur.bt};
 if(!c.fn&&!c.co){msg('請至少輸入姓名或公司。');return}
 cards.unshift(c);put(c);reset();$('form').hidden=true;render()};
 function dl(name,type,txt){var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type:type}));a.download=name;document.body.appendChild(a);a.click();a.remove()}
-$('csv').onclick=function(){var q=function(s){return '"'+String(s||'').replace(/"/g,'""')+'"'};dl('名片.csv','text/csv;charset=utf-8','\ufeff'+['姓名,公司,職稱,電話,Email'].concat(cards.map(function(c){return[c.fn,c.co,c.ti,c.tl,c.em].map(q).join(',')})).join('\r\n'))};
+$('csv').onclick=function(){var q=function(s){return '"'+String(s||'').replace(/"/g,'""')+'"'};dl('名片.csv','text/csv;charset=utf-8','\ufeff'+['姓名,公司,職稱,手機,公司電話,分機,地址,Email'].concat(cards.map(function(c){return[c.fn,c.co,c.ti,c.tl,c.ph,c.ext,c.ad,c.em].map(q).join(',')})).join('\r\n'))};
 $('list').onclick=function(e){var b=e.target.closest('button');if(!b)return;
-if(b.dataset.v){var c=cards.filter(function(x){return x.id===b.dataset.v})[0];dl((c.fn||'contact')+'.vcf','text/vcard','BEGIN:VCARD\r\nVERSION:3.0\r\nFN:'+c.fn+'\r\nN:;'+c.fn+';;;\r\nORG:'+c.co+'\r\nTITLE:'+c.ti+'\r\nTEL;TYPE=CELL:'+c.tl+'\r\nEMAIL:'+c.em+'\r\nEND:VCARD\r\n')}
+if(b.dataset.v){var c=cards.filter(function(x){return x.id===b.dataset.v})[0];dl((c.fn||'contact')+'.vcf','text/vcard','BEGIN:VCARD\r\nVERSION:3.0\r\nFN:'+c.fn+'\r\nN:;'+c.fn+';;;\r\nORG:'+c.co+'\r\nTITLE:'+c.ti+'\r\n'+(c.tl?'TEL;TYPE=CELL:'+c.tl+'\r\n':'')+(c.ph?'TEL;TYPE=WORK:'+c.ph+(c.ext?','+c.ext:'')+'\r\n':'')+(c.ad?'ADR;TYPE=WORK:;;'+c.ad+';;;;\r\n':'')+'EMAIL:'+c.em+'\r\nEND:VCARD\r\n')}
 else if(b.dataset.id){if(b.dataset.s){cards=cards.filter(function(x){return x.id!==b.dataset.id});rm(b.dataset.id);render()}else{b.dataset.s=1;b.textContent='再按一次確認刪除';setTimeout(function(){b.dataset.s='';b.textContent='刪除'},3000)}}};
 idb().then(render);
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(function(){});

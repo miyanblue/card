@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0B5FA5">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="名片夾">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<title>名片夾</title>
+<style>
+:root{--bg:#F2F5F8;--sf:#fff;--ink:#14202B;--mu:#51606D;--ac:#0B5FA5;--on:#fff;--ln:#D5DDE5;--dg:#B3261E;color-scheme:light dark}
+@media (prefers-color-scheme:dark){:root{--bg:#0E1620;--sf:#17222E;--ink:#E8EEF3;--mu:#9FB0BE;--ac:#6CB4F0;--on:#0E1620;--ln:#2C3B4A;--dg:#FF8A80}}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"PingFang TC","Noto Sans TC",sans-serif}
+main{max-width:560px;margin:0 auto;padding:calc(env(safe-area-inset-top,0px) + 20px) 16px calc(env(safe-area-inset-bottom,0px) + 48px);display:flex;flex-direction:column;gap:14px}
+h1{margin:0;font-size:26px}h2{margin:0;font-size:18px}
+.mu{color:var(--mu);font-size:14px}
+.box{background:var(--sf);border:1px solid var(--ln);border-radius:14px;padding:14px 16px}
+.st{display:flex;gap:12px}.st .box{flex:1}.num{font-size:38px;font-weight:700;color:var(--ac);line-height:1.1}
+input,textarea{width:100%;min-height:44px;border:1px solid var(--ln);border-radius:10px;padding:8px 12px;font:inherit;background:var(--sf);color:var(--ink)}
+label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mu)}
+button,.fb{min-height:44px;border-radius:12px;border:1px solid var(--ln);background:var(--sf);color:var(--ink);font:inherit;font-weight:600;padding:0 16px;cursor:pointer;display:flex;align-items:center;justify-content:center;text-align:center}
+.p{background:var(--ac);color:var(--on);border-color:var(--ac)}.d{color:var(--dg)}
+.fb input{display:none}
+:focus-visible{outline:3px solid var(--ac);outline-offset:2px}
+.row{display:flex;gap:10px;flex-wrap:wrap}.row>*{flex:1}
+.f{display:flex;flex-direction:column;gap:10px}
+.c{display:flex;flex-direction:column;gap:6px}
+.c img,.th img{height:64px;border-radius:8px;border:1px solid var(--ln)}
+.th{display:flex;gap:8px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<h1>名片夾</h1>
+<div class="st"><div class="box"><div class="num" id="nc">0</div><div class="mu">公司總數</div></div><div class="box"><div class="num" id="np">0</div><div class="mu">人員總數</div></div></div>
+<label>搜尋<input id="q" type="search" placeholder="姓名、公司、職稱、電話、Email、反面文字"></label>
+<div class="row"><button class="p" id="add">新增名片</button><button id="csv">下載 CSV</button></div>
+<section class="box f" id="form" hidden aria-label="新增名片">
+<h2>新增名片</h2>
+<div class="row"><button class="p" id="b1">掃描正面(自動辨識)</button><button id="b2">掃描反面(存圖與搜尋)</button></div>
+<button id="b3">掃描電子名片 QR Code</button>
+<input id="p1" type="file" accept="image/*" capture="environment" hidden><input id="p2" type="file" accept="image/*" capture="environment" hidden><input id="p3" type="file" accept="image/*" capture="environment" hidden>
+<div class="th" id="th"></div>
+<p class="mu" id="msg" role="status" style="margin:0">拍攝後會自動辨識並帶入欄位,請確認後儲存。</p>
+<label>姓名<input id="fn"></label><label>公司<input id="co"></label><label>職稱<input id="ti"></label><label>電話<input id="tl" type="tel"></label><label>Email<input id="em" type="email"></label>
+<div class="row"><button class="p" id="save">儲存</button><button id="cancel">取消</button></div>
+</section>
+<div class="mu" id="cnt"></div>
+<div class="f" id="list"></div>
+<p class="mu">資料只存在這支手機的瀏覽器中,請定期下載 CSV 備份。</p>
+</main>
+<div id="cam" hidden style="position:fixed;inset:0;background:#000;z-index:9;overflow:hidden">
+<video id="v" playsinline muted autoplay style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover"></video>
+<div id="fr" style="position:absolute;left:7%;right:7%;top:46%;aspect-ratio:1.75;transform:translateY(-50%);border:3px solid #fff;border-radius:14px;box-shadow:0 0 0 100vmax rgba(0,0,0,.6);pointer-events:none"></div>
+<p id="hint" style="position:absolute;left:0;right:0;top:calc(env(safe-area-inset-top,0px) + 16px);margin:0;text-align:center;color:#fff;font-size:15px;padding:0 16px">請把名片放進框內,對準後按拍攝</p>
+<div class="row" style="position:absolute;left:16px;right:16px;bottom:calc(env(safe-area-inset-bottom,0px) + 20px)"><button id="cx">取消</button><button class="p" id="shot">拍攝</button></div>
+</div>
+<script src="lib/tesseract.min.js"></script>
+<script src="lib/jsQR.js"></script>
+<script>
+var $=function(i){return document.getElementById(i)},cards=[],db,cur={f:'',b:'',bt:''},wk;
+function idb(){return new Promise(function(ok){try{var r=indexedDB.open('cards',1);r.onupgradeneeded=function(){r.result.createObjectStore('c',{keyPath:'id'})};r.onsuccess=function(){db=r.result;var g=db.transaction('c').objectStore('c').getAll();g.onsuccess=function(){cards=g.result.sort(function(a,b){return b.t-a.t});ok()};g.onerror=ok};r.onerror=ok}catch(e){ok()}})}
+function put(c){if(db)db.transaction('c','readwrite').objectStore('c').put(c)}
+function rm(id){if(db)db.transaction('c','readwrite').objectStore('c').delete(id)}
+function esc(s){return String(s||'').replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function norm(n){return n.toLowerCase().replace(/[\s()（）.,，]/g,'').replace(/(股份有限公司|有限公司|股份|股|co|ltd|inc|corp|limited|company)+$/g,'')}
+function msg(t){$('msg').textContent=t}
+function render(){var q=$('q').value.trim().toLowerCase(),s={};cards.forEach(function(c){if(c.co)s[norm(c.co)]=1});
+$('nc').textContent=Object.keys(s).length;$('np').textContent=cards.length;
+var r=cards.filter(function(c){return !q||[c.fn,c.co,c.ti,c.tl,c.em,c.bt].join(' ').toLowerCase().indexOf(q)>-1});
+$('cnt').textContent=q?'找到 '+r.length+' 筆':'共 '+cards.length+' 筆';
+$('list').innerHTML=r.length?r.map(function(c){return '<article class="box c"><b>'+esc(c.fn)+'</b><span class="mu">'+esc(c.co)+(c.ti?'，'+esc(c.ti):'')+'</span><span>'+esc(c.tl)+' '+esc(c.em)+'</span>'+((c.f||c.b)?'<div class="th">'+(c.f?'<img alt="正面" src="'+c.f+'">':'')+(c.b?'<img alt="反面" src="'+c.b+'">':'')+'</div>':'')+'<div class="row"><button data-v="'+c.id+'">加入通訊錄</button><button class="d" data-id="'+c.id+'">刪除</button></div></article>'}).join(''):'<div class="box mu">'+(cards.length?'沒有符合的名片。':'還沒有名片。按「新增名片」開始。')+'</div>'}
+function load(file){return new Promise(function(ok){var im=new Image();im.onload=function(){ok(im)};im.src=URL.createObjectURL(file)})}
+function cv(im,max){var s=Math.min(1,max/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);c.getContext('2d').drawImage(im,0,0,c.width,c.height);return c}
+function worker(){if(!wk){var b=new URL('lib',location.href).href;wk=Tesseract.createWorker(['chi_tra','eng'],1,{workerPath:b+'/worker.min.js',corePath:b,langPath:b,gzip:false,logger:function(m){if(m.status==='recognizing text')msg('辨識中 '+Math.round(m.progress*100)+'%');else if(m.status)msg('準備辨識(第一次較久)…')}})}return wk}
+function ocr(c){return worker().then(function(w){return w.recognize(c)}).then(function(r){return r.data.text})}
+function parse(t){t=t.replace(/([\u4e00-\u9fff）)])[ \t]+(?=[\u4e00-\u9fff（(])/g,'$1');var L=t.split(/\n/).map(function(s){return s.trim()}).filter(Boolean),o={fn:'',co:'',ti:'',tl:'',em:''};
+var e=t.match(/[\w.+-]+@[\w-]+(\.[\w-]+)+/);if(e)o.em=e[0];
+var p=t.match(/(\+?886[-\s]?|0)9\d{2}[-\s]?\d{3}[-\s]?\d{3}/)||t.match(/\(?0\d{1,2}\)?[-\s]?\d{3,4}[-\s]?\d{4}/);if(p)o.tl=p[0];
+L.forEach(function(l){if(!o.co&&/(股份有限公司|有限公司|公司|企業|事業|Co\.|Ltd|Inc|Corp|Company)/i.test(l))o.co=l;else if(!o.ti&&l.length<30&&/(董事長|總經理|副總|協理|經理|總監|主任|專員|工程師|設計師|業務|執行長|顧問|Manager|Director|Engineer|CEO|CTO|President|Sales|Designer)/i.test(l))o.ti=l});
+L.forEach(function(l){if(!o.fn&&l!==o.co&&l!==o.ti&&/^[\u4e00-\u9fff]{2,4}$/.test(l))o.fn=l});
+if(!o.fn)L.forEach(function(l){if(!o.fn&&/^[A-Z][a-z]+( [A-Z][a-z]+){1,2}$/.test(l))o.fn=l});return o}
+function vc(t){var g=function(k){var m=t.match(new RegExp('^'+k+'[^:\\n]*:(.*)$','im'));return m?m[1].replace(/;+/g,' ').trim():''},m=function(k){var x=t.match(new RegExp(k+':([^;]*)'));return x?x[1].trim():''};
+if(/MECARD/i.test(t))return{fn:m('N').split(',').reverse().join(''),co:m('ORG'),ti:m('TITLE'),tl:m('TEL'),em:m('EMAIL')};return{fn:g('FN')||g('N'),co:g('ORG'),ti:g('TITLE'),tl:g('TEL'),em:g('EMAIL')}}
+function fill(o){['fn','co','ti','tl','em'].forEach(function(k){$(k).value=o[k]||''})}
+function reset(){['fn','co','ti','tl','em','p1','p2','p3'].forEach(function(i){$(i).value=''});cur={f:'',b:'',bt:''};thumbs();msg('拍攝後會自動辨識並帶入欄位,請確認後儲存。')}
+function thumbs(){$('th').innerHTML=(cur.f?'<img alt="正面" src="'+cur.f+'">':'')+(cur.b?'<img alt="反面" src="'+cur.b+'">':'')}
+function gray(c){var x=c.getContext('2d'),d=x.getImageData(0,0,c.width,c.height),p=d.data;for(var i=0;i<p.length;i+=4){var g=.3*p[i]+.59*p[i+1]+.11*p[i+2];g=Math.max(0,Math.min(255,(g-128)*1.3+128));p[i]=p[i+1]=p[i+2]=g}x.putImageData(d,0,0);return c}
+function big(c){var s=Math.min(2,1600/c.width),o=document.createElement('canvas');o.width=Math.round(c.width*s);o.height=Math.round(c.height*s);o.getContext('2d').drawImage(c,0,0,o.width,o.height);return gray(o)}
+function doF(c){cur.f=cv(c,640).toDataURL('image/jpeg',.6);thumbs();msg('辨識中…');ocr(big(c)).then(function(t){fill(parse(t));msg('已帶入欄位,請確認後儲存。辨識結果不一定正確,請逐欄檢查。')}).catch(function(){msg('辨識失敗。請手動輸入,或在網路穩定時再試一次。')})}
+function doB(c){cur.b=cv(c,640).toDataURL('image/jpeg',.6);thumbs();msg('辨識反面文字…');ocr(big(c)).then(function(t){cur.bt=t.replace(/\s+/g,' ').trim();msg('反面已儲存為圖片與搜尋文字。')}).catch(function(){msg('反面已存圖片,但文字辨識失敗。')})}
+function doQ(c){var r=jsQR(c.getContext('2d').getImageData(0,0,c.width,c.height).data,c.width,c.height);if(r&&r.data){fill(vc(r.data));msg('已從 QR Code 帶入欄位,請確認後儲存。');return true}return false}
+var mode,stream,qt;
+function crop(){var v=$('v'),vr=v.getBoundingClientRect(),r=$('fr').getBoundingClientRect(),s=Math.max(vr.width/v.videoWidth,vr.height/v.videoHeight),ox=(v.videoWidth*s-vr.width)/2,oy=(v.videoHeight*s-vr.height)/2,sx=(r.left-vr.left+ox)/s,sy=(r.top-vr.top+oy)/s,w=r.width/s,h=r.height/s,c=document.createElement('canvas');c.width=Math.round(w);c.height=Math.round(h);c.getContext('2d').drawImage(v,sx,sy,w,h,0,0,c.width,c.height);return c}
+function stop(){clearInterval(qt);if(stream)stream.getTracks().forEach(function(t){t.stop()});stream=null;$('cam').hidden=true}
+function open(m){mode=m;if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){$('p'+m).click();return}
+navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1920}},audio:false}).then(function(s){stream=s;var v=$('v');v.srcObject=s;$('cam').hidden=false;v.play();$('shot').hidden=m==='3';$('hint').textContent=m==='3'?'把 QR Code 放進框內,對準後會自動讀取':'請把名片放進框內,對準後按拍攝';
+if(m==='3')qt=setInterval(function(){if(v.videoWidth&&doQ(crop()))stop()},400)}).catch(function(){msg('無法開啟相機(可能未允許權限),改用相機拍照。');$('p'+m).click()})}
+$('b1').onclick=function(){open('1')};$('b2').onclick=function(){open('2')};$('b3').onclick=function(){open('3')};
+$('cx').onclick=stop;
+$('shot').onclick=function(){var c=crop();stop();(mode==='1'?doF:doB)(c)};
+['1','2','3'].forEach(function(m){$('p'+m).onchange=function(e){var f=e.target.files[0];if(!f)return;load(f).then(function(im){var c=cv(im,1600);if(m==='1')doF(c);else if(m==='2')doB(c);else if(!doQ(c))msg('找不到 QR Code。請讓 QR 填滿畫面、光線充足再拍一次。')})}});
+$('add').onclick=function(){reset();$('form').hidden=false;$('fn').focus()};
+$('cancel').onclick=function(){reset();$('form').hidden=true};$('q').oninput=render;
+$('save').onclick=function(){var c={id:Date.now()+'-'+Math.random(),t:Date.now(),fn:$('fn').value.trim(),co:$('co').value.trim(),ti:$('ti').value.trim(),tl:$('tl').value.trim(),em:$('em').value.trim(),f:cur.f,b:cur.b,bt:cur.bt};
+if(!c.fn&&!c.co){msg('請至少輸入姓名或公司。');return}
+cards.unshift(c);put(c);reset();$('form').hidden=true;render()};
+function dl(name,type,txt){var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type:type}));a.download=name;document.body.appendChild(a);a.click();a.remove()}
+$('csv').onclick=function(){var q=function(s){return '"'+String(s||'').replace(/"/g,'""')+'"'};dl('名片.csv','text/csv;charset=utf-8','\ufeff'+['姓名,公司,職稱,電話,Email'].concat(cards.map(function(c){return[c.fn,c.co,c.ti,c.tl,c.em].map(q).join(',')})).join('\r\n'))};
+$('list').onclick=function(e){var b=e.target.closest('button');if(!b)return;
+if(b.dataset.v){var c=cards.filter(function(x){return x.id===b.dataset.v})[0];dl((c.fn||'contact')+'.vcf','text/vcard','BEGIN:VCARD\r\nVERSION:3.0\r\nFN:'+c.fn+'\r\nN:;'+c.fn+';;;\r\nORG:'+c.co+'\r\nTITLE:'+c.ti+'\r\nTEL;TYPE=CELL:'+c.tl+'\r\nEMAIL:'+c.em+'\r\nEND:VCARD\r\n')}
+else if(b.dataset.id){if(b.dataset.s){cards=cards.filter(function(x){return x.id!==b.dataset.id});rm(b.dataset.id);render()}else{b.dataset.s=1;b.textContent='再按一次確認刪除';setTimeout(function(){b.dataset.s='';b.textContent='刪除'},3000)}}};
+idb().then(render);
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(function(){});
+</script>
+</body>
+</html>
